@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4FW Site Editor</title>
+
+<!-- CodeMirror: the code editor with colours, line numbers and auto-closing tags -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closetag.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/xml-fold.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchtags.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/search.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/jump-to-line.min.js"></script>
+
+<style>
+  :root {
+    --bg: #0e0e10;
+    --panel: #16161a;
+    --panel-2: #1d1d22;
+    --line: #2a2a31;
+    --text: #e8e6e3;
+    --muted: #8d8b92;
+    --accent: #c8ff3d;
+    --accent-ink: #111;
+    --danger: #ff5c6c;
+    --pw: 44%;           /* preview width (drag the divider to change) */
+    --html: #ff8a4c; --css: #5cb8ff; --js: #ffd84c; --img: #c78bff; --other: #8d8b92;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: grid; grid-template-rows: 52px 1fr; overflow: hidden;
+  }
+  button, input { font: inherit; color: inherit; }
+  button {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px;
+    padding: 6px 12px; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { border-color: #44444d; background: #24242a; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.ghost { background: none; border-color: transparent; color: var(--muted); }
+  button.ghost:hover { color: var(--text); background: var(--panel-2); }
+  button.danger { color: var(--danger); }
+
+  /* ---------- Top bar ---------- */
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  .brand { font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; }
+  .brand span { color: var(--accent); }
+  .current { margin-left: 18px; color: var(--muted); display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .current b { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dirty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: none; flex: none; }
+  .is-dirty .dirty-dot { display: inline-block; }
+  .spacer { flex: 1; }
+  .badge {
+    display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px;
+    background: var(--accent-ink); color: var(--accent); font-size: 11px; line-height: 18px; text-align: center;
+  }
+  .menu-wrap { position: relative; }
+  .menu {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; min-width: 230px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 5px;
+    box-shadow: 0 12px 30px rgba(0,0,0,.45); display: none;
+  }
+  .menu.open { display: block; }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; }
+  .menu button:hover { background: #2a2a31; }
+  .menu small { color: var(--muted); display: block; font-size: 11.5px; }
+
+  /* ---------- Main layout ---------- */
+  main { display: grid; grid-template-columns: 236px 1fr 6px var(--pw); min-height: 0; }
+  main.no-preview { grid-template-columns: 236px 1fr 0 0; }
+  main.no-preview .preview, main.no-preview .divider { display: none; }
+
+  /* Sidebar */
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .side-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
+  .side-actions button { font-size: 12.5px; padding: 6px 8px; }
+  .side-actions .wide { grid-column: 1 / -1; }
+  .files { overflow: auto; padding: 6px 0 20px; flex: 1; }
+  .folder { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 12px 14px 4px; }
+  .file {
+    display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 14px; cursor: pointer;
+    border-left: 2px solid transparent; position: relative;
+  }
+  .file.nested { padding-left: 24px; }
+  .file:hover { background: var(--panel-2); }
+  .file.active { background: #23232a; border-left-color: var(--accent); }
+  .file .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file .tag { font: 700 9.5px/1 ui-monospace, Menlo, monospace; padding: 3px 4px; border-radius: 3px; color: #111; flex: none; width: 34px; text-align: center; }
+  .file .del { visibility: hidden; padding: 1px 6px; font-size: 12px; }
+  .file:hover .del { visibility: visible; }
+  .side-foot { padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+
+  /* Editor */
+  .editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #121212; }
+  .banner { padding: 9px 14px; font-size: 13px; background: #2b2510; color: #f3dc8a; border-bottom: 1px solid #4a3f17; display: none; }
+  .banner.show { display: block; }
+  .editor-host { flex: 1; min-height: 0; position: relative; }
+  .CodeMirror { height: 100%; font: 13.5px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .cm-s-material-darker.CodeMirror, .cm-s-material-darker .CodeMirror-gutters { background: #121212; }
+  .CodeMirror-matchingtag { background: rgba(200,255,61,.16); }
+
+  .welcome, .image-view {
+    position: absolute; inset: 0; overflow: auto; padding: 48px; display: none; background: #121212;
+  }
+  .welcome.show, .image-view.show { display: block; }
+  .welcome h1 { margin: 0 0 6px; font-size: 26px; }
+  .welcome p { color: var(--muted); max-width: 560px; }
+  .tips { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 26px; max-width: 820px; }
+  .tip { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tip b { display: block; margin-bottom: 4px; }
+  .tip span { color: var(--muted); font-size: 13px; }
+  kbd { font: 12px ui-monospace, Menlo, monospace; background: var(--panel-2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; }
+  .image-view img { max-width: 100%; max-height: 60vh; display: block; margin-bottom: 18px; background: repeating-conic-gradient(#222 0 25%, #1a1a1a 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
+  .image-view code { display: block; background: var(--panel); border: 1px solid var(--line); padding: 10px 12px; border-radius: 7px; margin: 8px 0 10px; font-size: 13px; user-select: all; }
+
+  /* Divider */
+  .divider { cursor: col-resize; background: var(--line); }
+  .divider:hover, .divider.dragging { background: var(--accent); }
+
+  /* Preview */
+  .preview { display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
+  .preview-bar { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .preview-bar .label { font-size: 12px; color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 4px 9px; font-size: 12px; background: none; color: var(--muted); }
+  .seg button.on { background: #2a2a31; color: var(--text); }
+  .frame-wrap { flex: 1; min-height: 0; display: flex; justify-content: center; background: #2a2a2e; overflow: auto; }
+  iframe { border: 0; background: #fff; width: 100%; height: 100%; }
+  .frame-wrap.phone { padding: 18px 0; }
+  .frame-wrap.phone iframe { width: 390px; height: 100%; max-height: 844px; border-radius: 22px; box-shadow: 0 0 0 8px #111, 0 10px 40px rgba(0,0,0,.5); flex: none; }
+  .dragging-any iframe { pointer-events: none; }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .modal-bg.open { display: flex; }
+  .modal { width: min(520px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .modal h2 { margin: 0 0 6px; font-size: 18px; }
+  .modal p { margin: 0 0 14px; color: var(--muted); }
+  .modal input[type=text] { width: 100%; padding: 9px 11px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); outline: none; }
+  .modal input[type=text]:focus { border-color: var(--accent); }
+  .modal .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .modal .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  .changes { list-style: none; padding: 0; margin: 0 0 14px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .changes li { display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .changes li:last-child { border-bottom: 0; }
+  .changes li span { color: var(--muted); }
+  pre.log { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 10px; max-height: 200px; overflow: auto; font-size: 12px; white-space: pre-wrap; margin: 12px 0 0; }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); opacity: 0;
+    background: var(--panel-2); border: 1px solid var(--line); padding: 9px 16px; border-radius: 9px;
+    transition: .2s; z-index: 200; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.bad { border-color: var(--danger); color: #ffb3bb; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span>4FW</span> Site Editor</div>
+  <div class="current" id="current"><span class="dirty-dot" title="Unsaved changes"></span><b id="currentName">No file open</b></div>
+  <div class="spacer"></div>
+
+  <div class="menu-wrap">
+    <button id="insertBtn" disabled title="Insert ready-made code where your cursor is">＋ Insert ▾</button>
+    <div class="menu" id="insertMenu"></div>
+  </div>
+  <button id="previewToggle" class="ghost" title="Show or hide the preview">Hide preview</button>
+  <button id="saveBtn" disabled title="Save to your computer (⌘S / Ctrl+S)">Save</button>
+  <button id="publishBtn" class="primary" title="Put your saved changes on the live website">Publish<span class="badge" id="changeCount" hidden>0</span></button>
+</header>
+
+<main id="main">
+  <aside>
+    <div class="side-actions">
+      <button id="newPageBtn">＋ New page</button>
+      <button id="newFileBtn">＋ New file</button>
+      <button id="uploadBtn" class="wide">↑ Upload image</button>
+      <input type="file" id="uploadInput" accept="image/*,.svg,.ico,.pdf,.mp4,.webm,.mp3,.woff,.woff2" multiple hidden>
+    </div>
+    <div class="files" id="files"></div>
+    <div class="side-foot">Saved files stay on your computer until you press <b>Publish</b>.</div>
+  </aside>
+
+  <section class="editor-pane">
+    <div class="banner" id="banner"></div>
+    <div class="editor-host" id="editorHost">
+      <div class="welcome show" id="welcome">
+        <h1>Hi! Pick a file to start editing.</h1>
+        <p>Your website's files are on the left. Click one to open it. Changes show up in the preview on the right as you type.</p>
+        <div class="tips">
+          <div class="tip"><b>1 · Edit</b><span>Click a file and type. HTML tags close themselves for you.</span></div>
+          <div class="tip"><b>2 · Save</b><span>Press <kbd>⌘</kbd> <kbd>S</kbd> (Mac) or <kbd>Ctrl</kbd> <kbd>S</kbd>. A green dot means you have unsaved changes.</span></div>
+          <div class="tip"><b>3 · Publish</b><span>When you're happy, press <b>Publish</b> to put your saved changes on the live site. It updates in about a minute.</span></div>
+          <div class="tip"><b>Insert menu</b><span>Not sure how to write a link or image? Use <b>＋ Insert</b> to drop in ready-made code.</span></div>
+          <div class="tip"><b>Find &amp; replace</b><span>Click in the code, then <kbd>⌘</kbd> <kbd>F</kbd> to search, <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>F</kbd> to replace.</span></div>
+          <div class="tip"><b>Made a mistake?</b><span><kbd>⌘</kbd> <kbd>Z</kbd> undoes. Every published version is also kept on GitHub.</span></div>
+        </div>
+      </div>
+      <div class="image-view" id="imageView"></div>
+    </div>
+  </section>
+
+  <div class="divider" id="divider" title="Drag to resize"></div>
+
+  <section class="preview">
+    <div class="preview-bar">
+      <div class="label" id="previewLabel">Preview</div>
+      <div class="seg" id="deviceSeg">
+        <button data-device="desktop" class="on">Desktop</button>
+        <button data-device="phone">Phone</button>
+      </div>
+      <button class="ghost" id="reloadBtn" title="Reload preview">↻</button>
+      <button class="ghost" id="openTabBtn" title="Open preview in a new tab">↗</button>
+    </div>
+    <div class="frame-wrap" id="frameWrap"><iframe id="frame" title="Preview"></iframe></div>
+  </section>
+</main>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================================================================
+//  Small helpers
+// ===================================================================
+const $ = (sel) => document.querySelector(sel);
+const BIG_FILE = 300000; // characters — bigger files get a simpler, faster editor
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { ...options, headers: { 'X-Editor': '1', ...(options.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || 'Something went wrong'); e.data = data; throw e; }
+  return data;
+}
+
+let toastTimer;
+function toast(msg, bad = false) {
+  const t = $('#toast');
+  t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', 2600);
+}
+
+function ext(path) { return (path.split('.').pop() || '').toLowerCase(); }
+function kind(path) {
+  const e = ext(path);
+  if (['html', 'htm'].includes(e)) return 'html';
+  if (e === 'css') return 'css';
+  if (['js', 'json'].includes(e)) return 'js';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'avif'].includes(e)) return 'img';
+  return 'other';
+}
+function dirOf(path) { const i = path.lastIndexOf('/'); return i === -1 ? '' : path.slice(0, i + 1); }
+function fileUrl(path) { return '/site/' + path.split('/').map(encodeURIComponent).join('/'); }
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+// A simple pop-up box. Returns a promise with what the person chose.
+function modal({ title, text = '', input = null, buttons }) {
+  return new Promise(resolve => {
+    const m = $('#modal');
+    m.innerHTML = `<h2>${escapeHtml(title)}</h2>${text ? `<p>${text}</p>` : ''}` +
+      (input ? `<input type="text" id="modalInput" placeholder="${escapeHtml(input.placeholder || '')}" value="${escapeHtml(input.value || '')}">` +
+               (input.hint ? `<div class="hint">${input.hint}</div>` : '') : '') +
+      `<div class="btns"></div>`;
+    const done = (val) => { $('#modalBg').classList.remove('open'); document.removeEventListener('keydown', onKey); resolve(val); };
+    buttons.forEach(b => {
+      const el = document.createElement('button');
+      el.textContent = b.label; if (b.className) el.className = b.className;
+      el.onclick = () => done(input && b.value !== null ? { button: b.value, text: $('#modalInput').value.trim() } : b.value);
+      m.querySelector('.btns').appendChild(el);
+    });
+    const onKey = (e) => {
+      if (e.key === 'Escape') done(null);
+      if (e.key === 'Enter' && input) m.querySelector('.btns button.primary')?.click();
+    };
+    document.addEventListener('keydown', onKey);
+    $('#modalBg').classList.add('open');
+    if (input) setTimeout(() => $('#modalInput').focus(), 30);
+  });
+}
+
+// ===================================================================
+//  State
+// ===================================================================
+let files = [];            // [{path, size, text}]
+let current = null;        // path of the open file
+let savedContent = '';     // what's on disk, to tell if there are unsaved changes
+let previewPage = 'index.html'; // HTML page shown in the preview while editing CSS/JS
+let device = 'desktop';
+
+const cm = CodeMirror($('#editorHost'), {
+  theme: 'material-darker',
+  lineNumbers: true,
+  lineWrapping: true,
+  autoCloseTags: true,
+  autoCloseBrackets: true,
+  matchTags: { bothTags: true },
+  indentUnit: 2, tabSize: 2,
+  extraKeys: {
+    'Cmd-S': () => save(), 'Ctrl-S': () => save(),
+    'Tab': (c) => c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection('  '),
+  },
+});
+cm.getWrapperElement().style.display = 'none';
+
+function isDirty() { return current && kind(current) !== 'img' && cm.getValue() !== savedContent; }
+function updateDirty() {
+  $('#current').classList.toggle('is-dirty', !!isDirty());
+  $('#saveBtn').disabled = !isDirty();
+  document.querySelectorAll('.file').forEach(el => {
+    el.querySelector('.name').textContent = el.dataset.name + (el.dataset.path === current && isDirty() ? ' •' : '');
+  });
+}
+
+// ===================================================================
+//  File list
+// ===================================================================
+async function loadFiles() {
+  files = (await api('/api/files')).files;
+  files.sort((a, b) => {
+    const da = dirOf(a.path), db = dirOf(b.path);
+    if (da !== db) return da === '' ? -1 : db === '' ? 1 : da.localeCompare(db);
+    return a.path.localeCompare(b.path);
+  });
+  renderFiles();
+  refreshChangeCount();
+}
+
+function renderFiles() {
+  const box = $('#files'); box.innerHTML = '';
+  let lastDir = null;
+  for (const f of files) {
+    const d = dirOf(f.path);
+    if (d !== lastDir) {
+      const h = document.createElement('div');
+      h.className = 'folder'; h.textContent = d ? '📁 ' + d.slice(0, -1) : 'Website';
+      box.appendChild(h); lastDir = d;
+    }
+    const k = kind(f.path);
+    const el = document.createElement('div');
+    el.className = 'file' + (d ? ' nested' : '') + (f.path === current ? ' active' : '');
+    el.dataset.path = f.path; el.dataset.name = f.path.slice(d.length);
+    el.innerHTML = `<span class="tag" style="background:var(--${k})">${k === 'other' ? ext(f.path).slice(0, 4).toUpperCase() : k.toUpperCase()}</span>` +
+      `<span class="name"></span><button class="ghost del" title="Delete this file">✕</button>`;
+    el.onclick = () => openFile(f.path);
+    el.querySelector('.del').onclick = (e) => { e.stopPropagation(); deleteFile(f.path); };
+    box.appendChild(el);
+  }
+  if (!files.length) box.innerHTML = '<div class="folder">No files yet</div>';
+  updateDirty();
+}
+
+async function refreshChangeCount() {
+  try {
+    const { changes } = await api('/api/status');
+    const b = $('#changeCount');
+    b.hidden = !changes.length; b.textContent = changes.length;
+  } catch {}
+}
+
+// ===================================================================
+//  Opening, saving, deleting
+// ===================================================================
+async function confirmLeave() {
+  if (!isDirty()) return true;
+  const choice = await modal({
+    title: 'Save your changes?',
+    text: `You have unsaved changes in <b>${escapeHtml(current)}</b>.`,
+    buttons: [
+      { label: 'Cancel', value: null, className: 'ghost' },
+      { label: "Don't save", value: 'discard' },
+      { label: 'Save', value: 'save', className: 'primary' },
+    ],
+  });
+  if (choice === 'save') return await save();
+  return choice === 'discard';
+}
+
+async function openFile(path) {
+  if (path === current) return;
+  if (!(await confirmLeave())) return;
+  const f = files.find(x => x.path === path);
+  current = path;
+  $('#currentName').textContent = path;
+  $('#welcome').classList.remove('show');
+  $('#banner').classList.remove('show');
+  renderFiles();
+
+  if (!f.text) { // images and other non-text files: show them instead of code
+    cm.getWrapperElement().style.display = 'none';
+    $('#insertBtn').disabled = true;
+    const iv = $('#imageView'); iv.classList.add('show');
+    const url = fileUrl(path);
+    iv.innerHTML = kind(path) === 'img'
+      ? `<img src="${url}" alt=""><b>Use this image in a page</b><code>&lt;img src="${escapeHtml(path)}" alt="Describe the image"&gt;</code>` +
+        `<p style="color:var(--muted);font-size:13px">This path works from pages in the main folder. From a page inside a folder, add <code style="display:inline;padding:1px 5px">../</code> in front.</p>`
+      : `<p>This file can't be edited here, but you can link to it:</p><code>&lt;a href="${escapeHtml(path)}"&gt;Download&lt;/a&gt;</code>`;
+    savedContent = '';
+    updateDirty(); showPreview();
+    return;
+  }
+
+  $('#imageView').classList.remove('show');
+  let content;
+  try { content = (await api('/api/file?path=' + encodeURIComponent(path))).content; }
+  catch (e) { toast(e.message, true); return; }
+  savedContent = content;
+
+  const big = content.length > BIG_FILE;
+  const k = kind(path), e = ext(path);
+  const mode = big ? null : k === 'html' ? 'htmlmixed' : k === 'css' ? 'css' : e === 'json' ? { name: 'javascript', json: true } :
+               k === 'js' ? 'javascript' : ['svg', 'xml'].includes(e) ? 'xml' : null;
+  cm.setOption('mode', mode);
+  cm.setOption('lineWrapping', !big);
+  cm.getWrapperElement().style.display = '';
+  cm.setValue(content); cm.clearHistory(); cm.refresh(); cm.focus();
+  $('#insertBtn').disabled = !(k === 'html');
+
+  if (big) {
+    $('#banner').innerHTML = '⚠️ This file is very large (' + Math.round(content.length / 1024) +
+      ' KB), so colours and live preview are turned off. If it was exported as a single "standalone" file, its real code is packed inside and hard to edit by hand.';
+    $('#banner').classList.add('show');
+  }
+  if (k === 'html') previewPage = path;
+  updateDirty(); showPreview();
+}
+
+async function save() {
+  if (!isDirty()) return true;
+  try {
+    await api('/api/file?path=' + encodeURIComponent(current), { method: 'POST', body: cm.getValue() });
+    savedContent = cm.getValue();
+    updateDirty(); toast('Saved ✓');
+    loadFiles();
+    if (kind(current) !== 'html' || savedContent.length > BIG_FILE) reloadPreview();
+    return true;
+  } catch (e) { toast('Could not save: ' + e.message, true); return false; }
+}
+
+async function deleteFile(path) {
+  const ok = await modal({
+    title: 'Delete this file?',
+    text: `<b>${escapeHtml(path)}</b> will be removed from your computer. It stays on the live site until you Publish, and old versions are kept on GitHub.`,
+    buttons: [{ label: 'Cancel', value: false, className: 'ghost' }, { label: 'Delete', value: true, className: 'danger' }],
+  });
+  if (!ok) return;
+  try {
+    await api('/api/delete?path=' + encodeURIComponent(path), { method: 'POST' });
+    if (path === current) { current = null; savedContent = ''; closeEditor(); }
+    if (previewPage === path) previewPage = 'index.html';
+    toast('Deleted'); loadFiles(); showPreview();
+  } catch (e) { toast(e.message, true); }
+}
+
+function closeEditor() {
+  cm.getWrapperElement().style.display = 'none';
+  $('#imageView').classList.remove('show');
+  $('#banner').classList.remove('show');
+  $('#welcome').classList.add('show');
+  $('#currentName').textContent = 'No file open';
+  $('#insertBtn').disabled = true;
+}
+
+// ===================================================================
+//  Creating files
+// ===================================================================
+function pageTemplate(title) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title} · Fourth Floor Walkup</title>
+  <style>
+    /* Styles for this page. Change colours, sizes and fonts here. */
+    body {
+      margin: 0;
+      padding: 40px 24px;
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    }
+    main { max-width: 760px; margin: 0 auto; }
+    a { color: #c8ff3d; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="index.html">← Home</a></p>
+    <h1>${title}</h1>
+    <p>Write something here.</p>
+  </main>
+</body>
+</html>
+`;
+}
+
+async function createFile(path, content) {
+  try {
+    await api('/api/file?create=1&path=' + encodeURIComponent(path), { method: 'POST', body: content });
+    await loadFiles();
+    await openFile(path);
+    toast('Created ' + path);
+  } catch (e) { toast(e.message, true); }
+}
+
+$('#newPageBtn').onclick = async () => {
+  const r = await modal({
+    title: 'New page', text: 'Give your page a short name. It becomes part of the web address.',
+    input: { placeholder: 'about', hint: 'Lowercase, no spaces works best — e.g. <b>about</b> becomes <b>about.html</b>' },
+    buttons: [{ label: 'Cancel', value: null, className: 'ghost' }, { label: 'Create page', value: 'ok', className: 'primary' }],
+  });
+  if (!r || !r.text) return;
+  let name = r.text.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-_/.]/g, '');
+  if (!/\.html?$/.test(name)) name += '.html';
+  const title = r.text.replace(/\.html?$/, '').split('/').pop().replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  createFile(name, pageTemplate(title));
+};
+
+$('#newFileBtn').onclick = async () => {
+  const r = await modal({
+    title: 'New file', text: 'Type the file name with its ending.',
+    input: { placeholder: 'style.css', hint: 'Examples: <b>style.css</b>, <b>script.js</b>, <b>shop/index.html</b> (a slash puts it in a folder)' },
+    buttons: [{ label: 'Cancel', value: null, className: 'ghost' }, { label: 'Create', value: 'ok', className: 'primary' }],
+  });
+  if (!r || !r.text) return;
+  const name = r.text.replace(/\s+/g, '-');
+  const k = kind(name);
+  const starter = k === 'css' ? '/* Your styles go here */\n\n' : k === 'js' ? '// Your JavaScript goes here\n\n' :
+                  k === 'html' ? pageTemplate(name.split('/').pop().replace(/\.html?$/, '')) : '';
+  createFile(name, starter);
+};
+
+$('#uploadBtn').onclick = () => $('#uploadInput').click();
+$('#uploadInput').onchange = async (e) => {
+  const list = [...e.target.files]; e.target.value = '';
+  let last = null;
+  for (const file of list) {
+    const name = 'images/' + file.name.replace(/\s+/g, '-');
+    try {
+      await api('/api/upload?path=' + encodeURIComponent(name), { method: 'POST', body: file });
+      last = name;
+    } catch (err) { toast(err.message, true); }
+  }
+  if (last) {
+    await loadFiles();
+    toast(list.length > 1 ? `Uploaded ${list.length} files to images/` : 'Uploaded to ' + last);
+    openFile(last);
+  }
+};
+
+// ===================================================================
+//  Insert menu (ready-made code snippets)
+// ===================================================================
+const snippets = [
+  ['Heading', 'Big title text', '<h2>Heading</h2>'],
+  ['Paragraph', 'A block of text', '<p>Your text here.</p>'],
+  ['Link', 'Clickable text that goes to another page', '<a href="about.html">Link text</a>'],
+  ['Image', 'Show a picture from your images folder', '<img src="images/photo.jpg" alt="Describe the image" width="600">'],
+  ['Button link', 'A link that looks like a button', '<a href="shop.html" class="button">Shop now</a>'],
+  ['List', 'Bullet points', '<ul>\n  <li>First</li>\n  <li>Second</li>\n  <li>Third</li>\n</ul>'],
+  ['Section', 'A group of content with a heading', '<section>\n  <h2>Section title</h2>\n  <p>Section text.</p>\n</section>'],
+  ['Instagram link', 'Link to the 4FW Instagram', '<a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank">Instagram</a>'],
+  ['YouTube / video embed', 'Paste the video link where it says VIDEO_ID', '<iframe width="560" height="315" src="https://www.youtube.com/embed/VIDEO_ID" allowfullscreen></iframe>'],
+  ['Comment', "A note to yourself that won't show on the page", '<!-- Note: -->'],
+];
+const menu = $('#insertMenu');
+snippets.forEach(([label, desc, code]) => {
+  const b = document.createElement('button');
+  b.innerHTML = `${label}<small>${desc}</small>`;
+  b.onclick = () => {
+    menu.classList.remove('open');
+    const indent = cm.getLine(cm.getCursor().line).match(/^\s*/)[0];
+    cm.replaceSelection(code.replace(/\n/g, '\n' + indent));
+    cm.focus();
+  };
+  menu.appendChild(b);
+});
+$('#insertBtn').onclick = (e) => { e.stopPropagation(); menu.classList.toggle('open'); };
+document.addEventListener('click', () => menu.classList.remove('open'));
+
+// ===================================================================
+//  Preview
+// ===================================================================
+let previewTimer;
+function showPreview() {
+  const frame = $('#frame');
+  const k = current ? kind(current) : null;
+  if (k === 'html' && cm.getValue().length <= BIG_FILE) {
+    // Live preview: show what's in the editor right now, even before saving.
+    $('#previewLabel').textContent = 'Live preview · ' + current;
+    const base = `<base href="${location.origin}/site/${dirOf(current)}">`;
+    let html = cm.getValue();
+    html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + base) : base + html;
+    const y = (() => { try { return frame.contentWindow.scrollY; } catch { return 0; } })();
+    frame.onload = () => { try { frame.contentWindow.scrollTo(0, y); } catch {} };
+    frame.removeAttribute('src');
+    frame.srcdoc = html;
+  } else {
+    // CSS, JS, images, big files: show the saved version of the last HTML page
+    const page = (k === 'html') ? current : previewPage;
+    $('#previewLabel').textContent = (k === 'css' || k === 'js' ? 'Preview updates when you save · ' : 'Preview · ') + page;
+    frame.removeAttribute('srcdoc');
+    frame.onload = null;
+    frame.src = fileUrl(page) + '?t=' + Date.now();
+  }
+}
+function reloadPreview() { showPreview(); }
+
+cm.on('change', () => {
+  updateDirty();
+  if (current && kind(current) === 'html' && cm.getValue().length <= BIG_FILE) {
+    clearTimeout(previewTimer); previewTimer = setTimeout(showPreview, 350);
+  }
+});
+
+$('#reloadBtn').onclick = reloadPreview;
+$('#openTabBtn').onclick = () => window.open(fileUrl(current && kind(current) === 'html' ? current : previewPage), '_blank');
+$('#deviceSeg').onclick = (e) => {
+  const d = e.target.dataset.device; if (!d) return;
+  device = d;
+  document.querySelectorAll('#deviceSeg button').forEach(b => b.classList.toggle('on', b.dataset.device === d));
+  $('#frameWrap').classList.toggle('phone', d === 'phone');
+};
+$('#previewToggle').onclick = () => {
+  const hidden = $('#main').classList.toggle('no-preview');
+  $('#previewToggle').textContent = hidden ? 'Show preview' : 'Hide preview';
+  setTimeout(() => cm.refresh(), 0);
+};
+
+// Drag the divider to resize editor/preview
+$('#divider').onmousedown = (e) => {
+  e.preventDefault();
+  document.body.classList.add('dragging-any'); $('#divider').classList.add('dragging');
+  const move = (ev) => {
+    const w = Math.min(Math.max(window.innerWidth - ev.clientX, 280), window.innerWidth - 500);
+    document.documentElement.style.setProperty('--pw', w + 'px');
+  };
+  const up = () => {
+    document.body.classList.remove('dragging-any'); $('#divider').classList.remove('dragging');
+    removeEventListener('mousemove', move); removeEventListener('mouseup', up); cm.refresh();
+  };
+  addEventListener('mousemove', move); addEventListener('mouseup', up);
+};
+
+// ===================================================================
+//  Publish (save to GitHub → live website)
+// ===================================================================
+$('#publishBtn').onclick = async () => {
+  if (isDirty()) {
+    const c = await modal({
+      title: 'Save first?', text: 'Only saved changes get published. Save the file you have open?',
+      buttons: [{ label: 'Cancel', value: null, className: 'ghost' }, { label: 'Skip', value: 'skip' }, { label: 'Save', value: 'save', className: 'primary' }],
+    });
+    if (!c) return;
+    if (c === 'save' && !(await save())) return;
+  }
+  const { changes } = await api('/api/status');
+  if (!changes.length) {
+    return modal({ title: 'Nothing new to publish', text: 'Your live website already matches your saved files.', buttons: [{ label: 'OK', value: true, className: 'primary' }] });
+  }
+  const list = '<ul class="changes">' + changes.map(c => `<li>${escapeHtml(c.path)}<span>${c.change}</span></li>`).join('') + '</ul>';
+  const r = await modal({
+    title: 'Publish to the live site',
+    text: 'These changes will go live at <b>blakermills.github.io/4fw-website</b> in about a minute:' + list + 'Describe what you changed (helps you find it later):',
+    input: { placeholder: 'e.g. Added about page' },
+    buttons: [{ label: 'Cancel', value: null, className: 'ghost' }, { label: 'Publish', value: 'go', className: 'primary' }],
+  });
+  if (!r) return;
+  $('#publishBtn').disabled = true; $('#publishBtn').textContent = 'Publishing…';
+  try {
+    await api('/api/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: r.text }) });
+    modal({ title: 'Published 🎉', text: 'Your changes are on their way. Refresh the live site in a minute or two to see them.<br><br><a style="color:var(--accent)" href="https://blakermills.github.io/4fw-website/" target="_blank">Open live site ↗</a>', buttons: [{ label: 'Done', value: true, className: 'primary' }] });
+  } catch (e) {
+    modal({ title: "Couldn't publish", text: 'Your files are still saved on your computer. Here is what went wrong:<pre class="log">' + escapeHtml(e.data?.log || e.message) + '</pre>', buttons: [{ label: 'OK', value: true }] });
+  } finally {
+    $('#publishBtn').disabled = false; $('#publishBtn').innerHTML = 'Publish<span class="badge" id="changeCount" hidden>0</span>';
+    refreshChangeCount();
+  }
+};
+
+// ===================================================================
+//  Keyboard shortcuts & safety
+// ===================================================================
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+});
+window.addEventListener('beforeunload', (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+setInterval(refreshChangeCount, 15000);
+
+loadFiles().then(showPreview).catch(e => toast('Could not load files: ' + e.message, true));
+</script>
+</body>
+</html>
