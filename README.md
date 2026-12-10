@@ -6,8 +6,12 @@ https://blakermills.github.io/4fw-website/
 ## Folders
 
 - `docs/` — **the website.** Everything in here is published. (GitHub Pages calls this folder `docs`.)
-  - `docs/index.html` — the home page
-  - `docs/images/` — put pictures here
+  - `docs/index.html` — the home page (the page's HTML)
+  - `docs/css/style.css` — colours, animations and hover effects (`hover-glow`, `hover-zoom`, …)
+  - `docs/css/fonts.css` — loads the Archivo, Courier Prime and Garet fonts
+  - `docs/js/record.js` — the spinning record animation
+  - `docs/images/` — pictures
+  - `docs/fonts/` — font files
 - `editor/` — the 4FW Site Editor (a tool for editing the site; it is *not* published)
 
 ## Editing the site
