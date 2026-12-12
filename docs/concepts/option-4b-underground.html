@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Option 4B · 4FW OS // Underground · Fourth Floor Walkup</title>
+<link rel="icon" href="../images/logo.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<!--
+  CONCEPT 4B — 4FW OS // UNDERGROUND
+  A grittier, cyberpunk take on 4FW OS: an underground node you "jack into".
+  Features: boot sequence, HUD-style windows with cut corners, data-rain + neon grid
+  wallpaper, screen tears, a WORKING TERMINAL (type "help"), readme.nfo with ASCII
+  art, encrypted-channel email sign-up, status bar with signal / BPM / NYC clock.
+  Add ?skipboot to the address to skip the boot sequence.
+-->
+<style>
+  :root {
+    --void: #030305;
+    --acid: #b6ff00;
+    --green: #39ff14;
+    --mag: #ff0080;
+    --cyan: #00e5ff;
+    --amber: #ffb000;
+    --panel: rgba(6, 9, 12, .9);
+    --line: rgba(0, 229, 255, .45);
+    --dim: rgba(182, 255, 0, .55);
+    --bar: 42px;
+    --cut: 14px;
+    --mono: "Courier Prime", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--void); color: #d8ffe0; font-family: var(--mono); overflow: hidden; cursor: crosshair; }
+  a, button { cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  ::selection { background: var(--mag); color: #fff; }
+  .display { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 125%; text-transform: uppercase; line-height: .84; }
+
+  /* ---------- Wallpaper layers ---------- */
+  .desktop { position: fixed; inset: 0 0 var(--bar) 0; overflow: hidden; }
+  #rain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; }
+  .floor {
+    position: absolute; left: -50%; right: -50%; bottom: -10%; height: 55%; transform: perspective(500px) rotateX(62deg); transform-origin: bottom;
+    background:
+      linear-gradient(0deg, rgba(255,0,128,.55) 1px, transparent 1px) 0 0 / 100% 46px,
+      linear-gradient(90deg, rgba(0,229,255,.4) 1px, transparent 1px) 0 0 / 46px 100%;
+    mask-image: linear-gradient(0deg, #000 10%, transparent 85%); -webkit-mask-image: linear-gradient(0deg, #000 10%, transparent 85%);
+    animation: floor 3s linear infinite;
+  }
+  @keyframes floor { to { background-position: 0 46px, 0 0; } }
+  .grime { position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: overlay;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+  .bigword { position: absolute; right: 2vw; bottom: 4vh; font-size: 24vw; color: transparent; -webkit-text-stroke: 1px rgba(255,0,128,.25); pointer-events: none; letter-spacing: -.02em; }
+  .bigword::after { content: "4FW"; position: absolute; inset: 0; -webkit-text-stroke: 1px rgba(0,229,255,.2); transform: translate(6px, -3px); clip-path: inset(30% 0 45% 0); animation: slice 5s steps(1) infinite; }
+  @keyframes slice { 0%, 90% { clip-path: inset(30% 0 45% 0); transform: translate(6px,-3px); } 92% { clip-path: inset(60% 0 10% 0); transform: translate(-14px,0); } 96% { clip-path: inset(5% 0 80% 0); transform: translate(18px,2px); } }
+  .hud-corner { position: absolute; font-size: 11px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; pointer-events: none; }
+  .hud-corner.tl { top: 14px; right: 18px; text-align: right; line-height: 1.7; }
+
+  /* CRT + screen tear overlays */
+  .crt { position: fixed; inset: 0; pointer-events: none; z-index: 900;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.7)); }
+  .crt::after { content: ""; position: absolute; left: 0; right: 0; height: 120px; background: linear-gradient(transparent, rgba(182,255,0,.05), transparent); animation: roll 7s linear infinite; }
+  @keyframes roll { from { top: -120px; } to { top: 100%; } }
+  body.tear .desktop { animation: tear .18s steps(3); }
+  @keyframes tear {
+    0% { transform: translateX(0); filter: none; clip-path: none; }
+    33% { transform: translateX(-12px) skewX(3deg); filter: drop-shadow(8px 0 var(--mag)) drop-shadow(-8px 0 var(--cyan)); }
+    66% { transform: translateX(9px); filter: hue-rotate(90deg) saturate(2); }
+    100% { transform: none; filter: none; }
+  }
+
+  /* ---------- Icons ---------- */
+  .icons { position: absolute; top: 18px; left: 14px; z-index: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 90px); gap: 6px 8px; height: calc(100% - 30px); }
+  .icon { width: 86px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 2px; background: none; border: 1px solid transparent; color: var(--acid); font: 700 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; text-align: center; text-shadow: 0 0 6px rgba(182,255,0,.6); }
+  .icon svg { width: 42px; height: 42px; overflow: visible; filter: drop-shadow(0 0 6px currentColor); color: var(--cyan); }
+  .icon:nth-child(3n+2) svg { color: var(--mag); } .icon:nth-child(3n) svg { color: var(--acid); }
+  .icon:hover, .icon:focus-visible, .icon.sel { outline: none; border-color: var(--line); background: rgba(0,229,255,.08); }
+  .icon:hover span::before, .icon.sel span::before { content: "["; } .icon:hover span::after, .icon.sel span::after { content: "]"; }
+
+  /* ---------- HUD windows ---------- */
+  .win {
+    position: absolute; display: none; flex-direction: column; min-width: 260px; max-width: calc(100vw - 20px); max-height: calc(100% - 16px);
+    background: var(--panel); backdrop-filter: blur(6px) saturate(1.2); -webkit-backdrop-filter: blur(6px) saturate(1.2);
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+    border: 1px solid var(--line);
+  }
+  .win::before, .win::after { /* bracket corners */
+    content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; z-index: 2;
+  }
+  .win::before { left: 4px; top: 4px; border-left: 2px solid var(--acid); border-top: 2px solid var(--acid); }
+  .win::after { right: 4px; bottom: 4px; border-right: 2px solid var(--acid); border-bottom: 2px solid var(--acid); }
+  .win.open { display: flex; }
+  .win.active { border-color: var(--mag); box-shadow: 0 0 0 1px rgba(255,0,128,.4), 0 0 40px rgba(255,0,128,.18); }
+  .win.glitch { animation: winGlitch .34s steps(3); }
+  @keyframes winGlitch {
+    0% { opacity: 0; transform: scaleY(.02) scaleX(1.2); filter: brightness(3); }
+    40% { opacity: 1; transform: scaleY(1.05) translateX(-6px); filter: drop-shadow(6px 0 var(--mag)) drop-shadow(-6px 0 var(--cyan)); }
+    70% { transform: translateX(4px) skewX(-4deg); }
+    100% { transform: none; filter: none; }
+  }
+  .titlebar {
+    display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 26px; cursor: grab; touch-action: none; user-select: none;
+    background: linear-gradient(90deg, rgba(0,229,255,.12), transparent 70%); border-bottom: 1px solid var(--line);
+    font: 700 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan);
+  }
+  .win.active .titlebar { background: linear-gradient(90deg, rgba(255,0,128,.25), transparent 75%); color: #fff; }
+  .titlebar:active { cursor: grabbing; }
+  .titlebar .led { width: 7px; height: 7px; background: var(--acid); box-shadow: 0 0 8px var(--acid); animation: blink 1.4s steps(1) infinite; flex: none; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .titlebar .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .titlebar .hex { color: var(--dim); font-weight: 400; }
+  .titlebar button { background: none; border: 1px solid var(--line); color: var(--cyan); font: 700 11px var(--mono); padding: 1px 6px; }
+  .titlebar button:hover { background: var(--mag); border-color: var(--mag); color: #fff; }
+  .titlebar button:last-child { margin-right: 8px; }
+  .body { flex: 1; overflow: auto; position: relative; scrollbar-width: thin; scrollbar-color: var(--mag) transparent; }
+  .statusline { display: flex; justify-content: space-between; gap: 10px; padding: 4px 12px 6px 22px; border-top: 1px solid rgba(0,229,255,.2); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+
+  .btn {
+    display: inline-block; font: 700 12px var(--mono); letter-spacing: .2em; text-transform: uppercase; padding: 12px 18px; color: var(--acid); background: transparent;
+    border: 1px solid var(--acid); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); transition: .15s;
+  }
+  .btn:hover { background: var(--acid); color: #000; box-shadow: 0 0 20px var(--acid); }
+  .btn.hot { background: var(--mag); border-color: var(--mag); color: #fff; }
+  .btn.hot:hover { background: #fff; color: var(--mag); }
+
+  /* welcome.exe */
+  .welcome { padding: 26px 28px 26px 30px; }
+  .welcome .kick { font-size: 11px; letter-spacing: .34em; text-transform: uppercase; color: var(--acid); }
+  .welcome .kick::before { content: "> "; color: var(--mag); }
+  .welcome h1 { font-size: clamp(46px, 5.2vw, 96px); margin: 16px 0 14px; color: #fff; position: relative; }
+  .glitchy { position: relative; display: inline-block; }
+  .glitchy::before, .glitchy::after { content: attr(data-text); position: absolute; inset: 0; pointer-events: none; white-space: pre-line; }
+  .glitchy::before { color: var(--mag); transform: translate(-3px, 0); mix-blend-mode: screen; clip-path: inset(0 0 55% 0); animation: gA 3.2s steps(1) infinite; }
+  .glitchy::after { color: var(--cyan); transform: translate(3px, 0); mix-blend-mode: screen; clip-path: inset(50% 0 0 0); animation: gB 2.7s steps(1) infinite; }
+  @keyframes gA { 0%, 80% { transform: translate(-3px,0); clip-path: inset(0 0 55% 0); } 82% { transform: translate(-14px,2px); clip-path: inset(10% 0 70% 0); } 86% { transform: translate(8px,0); clip-path: inset(40% 0 30% 0); } }
+  @keyframes gB { 0%, 76% { transform: translate(3px,0); clip-path: inset(50% 0 0 0); } 79% { transform: translate(12px,-2px); clip-path: inset(70% 0 5% 0); } 83% { transform: translate(-9px,0); clip-path: inset(20% 0 60% 0); } }
+  .welcome p { font-size: 13px; line-height: 1.7; text-transform: uppercase; color: rgba(216,255,224,.75); margin: 0 0 20px; }
+  .welcome .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* image viewer */
+  .viewer { display: flex; flex-direction: column; height: 100%; background: #000; }
+  .viewer .stage { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; }
+  .viewer .stage img { max-height: 100%; width: auto; object-fit: contain; }
+  .viewer .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px); }
+  .viewer .stage:hover img { filter: drop-shadow(4px 0 var(--mag)) drop-shadow(-4px 0 var(--cyan)); }
+  .viewer .controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px 10px 22px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; border-top: 1px solid var(--line); }
+  .viewer .controls button { background: none; border: 1px solid var(--line); color: var(--cyan); font: 700 13px var(--mono); padding: 6px 12px; }
+  .viewer .controls button:hover { background: var(--cyan); color: #000; }
+  .viewer .controls a { color: var(--acid); }
+
+  /* product dossier */
+  .dossier { display: grid; grid-template-columns: 210px 1fr; height: 100%; }
+  .dossier .pic { position: relative; overflow: hidden; }
+  .dossier img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.15) saturate(1.2); }
+  .dossier .pic::after { content: "SCAN"; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--acid); box-shadow: 0 0 12px var(--acid); animation: scan 2.4s ease-in-out infinite alternate; font-size: 0; }
+  @keyframes scan { to { top: calc(100% - 2px); } }
+  .dossier .info { padding: 18px 22px 18px; }
+  .spec { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 14px; }
+  .spec dt { color: var(--dim); } .spec dd { margin: 0; color: #fff; }
+  .spec dd.warn { color: var(--amber); }
+  .dossier h2 { font-size: 44px; margin: 4px 0 14px; color: #fff; }
+  .dossier p { font-size: 12px; line-height: 1.7; text-transform: uppercase; color: rgba(216,255,224,.7); margin: 0 0 16px; }
+
+  /* now playing */
+  .player { padding: 12px 12px 12px 20px; }
+  .deck { display: flex; gap: 12px; align-items: stretch; padding: 10px; border: 1px solid rgba(182,255,0,.35); background: #000; margin-bottom: 10px; }
+  .deck .track { flex: 1; overflow: hidden; color: var(--acid); font-weight: 700; font-size: 12px; letter-spacing: .1em; white-space: nowrap; text-shadow: 0 0 6px var(--acid); }
+  .deck .track span { display: inline-block; padding-left: 100%; animation: scrollText 13s linear infinite; }
+  .deck .bpm { font-size: 10px; color: var(--mag); letter-spacing: .15em; margin-top: 4px; }
+  @keyframes scrollText { to { transform: translateX(-100%); } }
+  .scope { width: 110px; height: 40px; }
+  .player iframe { width: 100%; height: 352px; border: 0; display: block; border-radius: 10px; }
+
+  /* /mnt/instagram */
+  .grid-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; padding: 14px 14px 14px 22px; }
+  .grid-pics a { display: flex; flex-direction: column; gap: 5px; font-size: 10px; letter-spacing: .08em; color: var(--cyan); }
+  .grid-pics img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid rgba(0,229,255,.25); filter: grayscale(.5) contrast(1.2); transition: .15s; }
+  .grid-pics a:hover img { filter: none; border-color: var(--mag); box-shadow: 0 0 14px rgba(255,0,128,.5); }
+
+  /* terminal */
+  .term { height: 100%; padding: 12px 14px 10px 22px; font-size: 13px; line-height: 1.55; color: var(--green); text-shadow: 0 0 5px rgba(57,255,20,.45); display: flex; flex-direction: column; }
+  .term .out { flex: 1; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+  .term .out .err { color: var(--mag); } .term .out .cy { color: var(--cyan); } .term .out .am { color: var(--amber); }
+  .term form { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+  .term .ps1 { color: var(--mag); white-space: nowrap; }
+  .term input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font: 13px var(--mono); caret-color: var(--acid); }
+
+  /* readme.nfo */
+  .nfo { padding: 14px 14px 14px 22px; font-size: 12px; line-height: 1.5; white-space: pre; color: #c9ffd9; }
+  .nfo .art { color: var(--mag); text-shadow: 0 0 8px rgba(255,0,128,.6); }
+  .nfo a { color: var(--cyan); text-decoration: underline; }
+
+  /* encrypted channel */
+  .channel { padding: 18px 18px 18px 26px; }
+  .channel p { font-size: 12px; line-height: 1.7; text-transform: uppercase; margin: 0 0 14px; color: rgba(216,255,224,.8); }
+  .channel .field { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); padding: 10px 12px; margin-bottom: 12px; }
+  .channel .field span { color: var(--mag); }
+  .channel input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font: 14px var(--mono); }
+  .handshake { height: 6px; background: rgba(182,255,0,.12); margin: 12px 0 8px; overflow: hidden; display: none; }
+  .handshake i { display: block; height: 100%; width: 0; background: var(--acid); box-shadow: 0 0 10px var(--acid); transition: width 1.4s steps(14); }
+  .channel .msg { min-height: 1.4em; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--acid); }
+
+  /* ---------- Status bar ---------- */
+  .statusbar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); z-index: 800; display: flex; align-items: center; gap: 8px; padding: 0 8px;
+    background: #050608; border-top: 1px solid var(--mag); box-shadow: 0 -6px 30px rgba(255,0,128,.15); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+  .statusbar::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 5px; background: repeating-linear-gradient(-45deg, var(--amber) 0 10px, #000 10px 20px); opacity: .85; }
+  .start { height: 30px; padding: 0 12px; background: var(--mag); border: 0; color: #fff; font: 800 13px "Archivo", sans-serif; font-stretch: 125%; letter-spacing: .06em; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  .start:hover, .start.on { background: var(--acid); color: #000; }
+  .tasks { display: flex; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
+  .task { height: 28px; max-width: 170px; flex: 0 1 170px; min-width: 0; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 1px solid rgba(0,229,255,.3); color: var(--cyan); font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; text-align: left; }
+  .task.active { border-color: var(--mag); color: #fff; background: rgba(255,0,128,.15); }
+  .tray { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+  .tray .ticker { width: 250px; overflow: hidden; color: var(--amber); }
+  .tray .ticker span { display: inline-block; padding-left: 100%; animation: scrollText 15s linear infinite; }
+  .tray .sig { color: var(--acid); letter-spacing: 0; }
+  .tray .bag { color: #fff; }
+  .tray #clock { color: var(--cyan); }
+  .startmenu { position: fixed; left: 6px; bottom: calc(var(--bar) + 8px); z-index: 850; width: 270px; display: none; background: var(--panel); border: 1px solid var(--mag); backdrop-filter: blur(8px);
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); box-shadow: 0 0 40px rgba(255,0,128,.25); }
+  .startmenu.open { display: block; }
+  .startmenu .head { padding: 12px 14px; border-bottom: 1px solid var(--line); font: 800 18px "Archivo", sans-serif; font-stretch: 125%; color: #fff; }
+  .startmenu .head small { display: block; font: 10px var(--mono); letter-spacing: .2em; color: var(--dim); margin-top: 4px; }
+  .startmenu ul { list-style: none; margin: 0; padding: 6px; }
+  .startmenu li button, .startmenu li a { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; background: none; color: var(--cyan); font: 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+  .startmenu li button:hover, .startmenu li a:hover { background: var(--mag); color: #fff; }
+  .startmenu li button::before, .startmenu li a::before { content: "> "; color: var(--acid); }
+  .startmenu hr { border: 0; border-top: 1px dashed rgba(0,229,255,.3); margin: 6px 4px; }
+
+  /* ---------- Boot ---------- */
+  .boot { position: fixed; inset: 0; z-index: 1000; background: #000; color: var(--green); font-size: 14px; line-height: 1.6; padding: 40px; cursor: pointer; transition: opacity .35s; text-shadow: 0 0 6px rgba(57,255,20,.6); }
+  .boot.done { opacity: 0; pointer-events: none; }
+  .boot .logo { font: 800 clamp(48px, 9vw, 120px) "Archivo", sans-serif; font-stretch: 125%; color: #fff; margin-bottom: 20px; text-shadow: -4px 0 var(--mag), 4px 0 var(--cyan); }
+  .boot .bar { width: min(420px, 80vw); height: 8px; border: 1px solid var(--acid); margin-top: 14px; }
+  .boot .bar i { display: block; height: 100%; width: 0; background: var(--acid); transition: width .15s; }
+  .boot .skip { position: absolute; bottom: 24px; right: 30px; color: var(--dim); font-size: 12px; letter-spacing: .2em; }
+
+  /* ---------- Phones: panels stack, terminal still works ---------- */
+  @media (max-width: 820px) {
+    html, body { overflow-x: clip; }
+    body { overflow-y: auto; cursor: auto; }
+    .floor { left: -15%; right: -15%; }
+    .desktop { position: relative; inset: auto; min-height: 100vh; padding: 12px 10px calc(var(--bar) + 24px); overflow: visible; }
+    #rain, .floor, .grime, .bigword { position: fixed; }
+    .hud-corner { display: none; }
+    .icons { position: relative; height: auto; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
+    .icon { width: auto; overflow-wrap: anywhere; font-size: 9.5px; }
+    .win { position: relative !important; left: auto !important; top: auto !important; right: auto !important; width: 100% !important; height: auto !important; max-height: none; margin-bottom: 14px; }
+    .win .titlebar { cursor: default; }
+    .welcome h1 { font-size: 12vw; }
+    .dossier { grid-template-columns: minmax(0, 1fr); } .dossier img { height: 260px; }
+    .viewer .stage img { max-height: 60vh; }
+    #term .body { height: 300px; }
+    .tray .ticker, .tray .sig { display: none; }
+    .tray { gap: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .floor, .bigword::after, .glitchy::before, .glitchy::after, .titlebar .led, .crt::after, .deck .track span, .tray .ticker span, .dossier .pic::after { animation: none !important; }
+    .win.glitch, body.tear .desktop { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="boot" id="boot" role="presentation">
+  <div class="logo">4FW//OS</div>
+  <div id="bootLog"></div>
+  <div class="bar"><i id="bootBar"></i></div>
+  <div class="skip">[ click to skip ]</div>
+</div>
+
+<div class="desktop" id="desktop">
+  <canvas id="rain" aria-hidden="true"></canvas>
+  <div class="floor" aria-hidden="true"></div>
+  <div class="grime" aria-hidden="true"></div>
+  <div class="bigword display" aria-hidden="true">4FW</div>
+  <div class="hud-corner tl" aria-hidden="true">Node 4F // Lower East Side<br>Uplink: <span style="color:var(--acid)">secure</span><br>Users online: <span id="users">404</span></div>
+
+  <!-- ============ Icons (neon wireframes) ============ -->
+  <div class="icons" role="list">
+    <button class="icon" data-open="welcome" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 10h36v24H6z"/><path d="M18 40h12M24 34v6"/><path d="M12 22l5-5M12 22l5 5M22 27h10"/></svg><span>Welcome</span></button>
+    <button class="icon" data-open="couture" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h15l4 5h21v21H4z"/><path d="M16 28h16M24 22v12" stroke-dasharray="3 2"/></svg><span>Couture?</span></button>
+    <button class="icon" data-open="fire" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h15l4 5h21v21H4z"/><path d="M14 34V22M34 34V22M14 26h20M14 31h20"/></svg><span>Fire Escape</span></button>
+    <button class="icon" data-open="lookbook" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8h36v32H6z"/><path d="M10 34l9-11 7 7 5-5 7 9"/><circle cx="32" cy="16" r="3"/></svg><span>Lookbook</span></button>
+    <button class="icon" data-open="music" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="10" stroke-dasharray="2 3"/><circle cx="24" cy="24" r="3"/></svg><span>Listen</span></button>
+    <button class="icon" data-open="pics" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="12" width="36" height="26" rx="5"/><circle cx="24" cy="25" r="7"/><circle cx="35" cy="18" r="1.5"/></svg><span>Instagram</span></button>
+    <button class="icon" data-open="term" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h40v32H4z"/><path d="M10 18l6 5-6 5M20 30h12"/></svg><span>Terminal</span></button>
+    <button class="icon" data-open="list" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="20" width="28" height="20"/><path d="M16 20v-6a8 8 0 0 1 16 0v6"/><circle cx="24" cy="30" r="3"/></svg><span>The List</span></button>
+    <button class="icon" data-open="readme" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 4h20l8 8v32H10z"/><path d="M15 18h18M15 24h18M15 30h11"/></svg><span>readme.nfo</span></button>
+    <a class="icon" href="../cart.html" role="listitem"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 16h28l-3 26H13z"/><path d="M17 16c0-10 14-10 14 0"/></svg><span>Bag (0)</span></a>
+  </div>
+
+  <!-- ============ Windows ============ -->
+  <section class="win" id="welcome" data-title="welcome.exe" style="left: 12%; top: 4%; width: 580px;">
+    <div class="titlebar"><span class="led"></span><span class="t">welcome.exe <span class="hex">// 0x4F</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="body welcome">
+      <div class="kick">4FW invites you to New York</div>
+      <h1 class="display"><span class="glitchy" data-text="Welcome
+to the party">Welcome<br>to the party</span></h1>
+      <p>[Placeholder text]</p>
+      <div class="btns"><a class="btn hot" href="../shop.html">Shop SS26</a><button class="btn" data-open="lookbook">The lookbook</button></div>
+    </div>
+    <div class="statusline"><span>Status: moving in</span><span>SS26</span></div>
+  </section>
+
+  <section class="win" id="invite" data-title="invite.raw" style="right: 3%; top: 4%; width: 300px; height: 480px;">
+    <div class="titlebar"><span class="led"></span><span class="t">invite.raw <span class="hex">// 860×1302</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="body"><div class="viewer"><div class="stage"><img src="../images/invite-new-york.jpg" alt="4FW invites you to New York"></div></div></div>
+  </section>
+
+  <section class="win" id="music" data-title="now_playing" style="left: 51%; top: 45%; width: 360px;">
+    <div class="titlebar"><span class="led"></span><span class="t">now_playing <span class="hex">// side A</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="player">
+      <div class="deck">
+        <div style="flex:1; min-width:0"><div class="track"><span>▶ 4FW // WHAT'S ON REPEAT // TRANSMISSION SIDE A // ◈ ✦ ▚ ✧</span></div><div class="bpm">BPM <b id="bpm">128</b> · STEREO · LOSSY</div></div>
+        <canvas class="scope" id="scope" width="220" height="80" aria-hidden="true"></canvas>
+      </div>
+      <iframe src="https://open.spotify.com/embed/playlist/3tfDYVOnLDv5rhWC8ubkZG?utm_source=generator&amp;theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="4FW playlist on Spotify"></iframe>
+    </div>
+  </section>
+
+  <section class="win" id="term" data-title="terminal" style="left: 12%; top: 56%; width: 500px; height: 270px;">
+    <div class="titlebar"><span class="led"></span><span class="t">guest@4fw: ~ <span class="hex">// tty1</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="body"><div class="term">
+      <div class="out" id="termOut" aria-live="polite"></div>
+      <form id="termForm" autocomplete="off"><span class="ps1">guest@4fw:~$</span><input id="termIn" aria-label="Terminal command" spellcheck="false" autocapitalize="off"></form>
+    </div></div>
+  </section>
+
+  <section class="win" id="couture" data-title="couture?" style="left: 22%; top: 14%; width: 580px; height: 360px;">
+    <div class="titlebar"><span class="led"></span><span class="t">/ss26/line_01/couture? <span class="hex">// dossier</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="body"><div class="dossier">
+      <div class="pic"><img src="../images/couture.jpg" alt="Couture?"></div>
+      <div class="info">
+        <dl class="spec"><dt>Line</dt><dd>01</dd><dt>Season</dt><dd>SS26</dd><dt>Status</dt><dd class="warn">Moving in</dd></dl>
+        <h2 class="display">Couture?</h2>
+        <p>[Placeholder text]</p>
+        <a class="btn hot" href="../couture.html">Shop the line →</a>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="win" id="fire" data-title="fire_escape" style="left: 28%; top: 22%; width: 580px; height: 360px;">
+    <div class="titlebar"><span class="led"></span><span class="t">/ss26/line_02/fire_escape <span class="hex">// dossier</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="body"><div class="dossier">
+      <div class="pic"><img src="../images/fire-escape.jpg" alt="Fire Escape"></div>
+      <div class="info">
+        <dl class="spec"><dt>Line</dt><dd>02</dd><dt>Season</dt><dd>SS26</dd><dt>Status</dt><dd class="warn">Moving in</dd></dl>
+        <h2 class="display">Fire<br>Escape</h2>
+        <p>[Placeholder text]</p>
+        <a class="btn hot" href="../fire-escape.html">Shop the line →</a>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="win" id="lookbook" data-title="lookbook" style="left: 34%; top: 6%; width: 460px; height: 560px;">
+    <div class="titlebar"><span class="led"></span><span class="t">/mnt/lookbook <span class="hex">// viewer</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="body"><div class="viewer">
+      <div class="stage"><img id="lbImg" src="../images/couture.jpg" alt="Lookbook frame"></div>
+      <div class="controls"><button id="lbPrev" aria-label="Previous frame">◀</button><span id="lbCount">Frame 01 / 04</span><a href="../lookbook.html">All 22 frames →</a><button id="lbNext" aria-label="Next frame">▶</button></div>
+    </div></div>
+  </section>
+
+  <section class="win" id="pics" data-title="instagram" style="left: 26%; top: 10%; width: 560px; height: 420px;">
+    <div class="titlebar"><span class="led"></span><span class="t">/mnt/instagram <span class="hex">// @fourthfloorwalkupnyc</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="body"><div class="grid-pics">
+      <a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener"><img src="../images/flyer-limelight.jpg" alt="">limelight.jpg</a>
+      <a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener"><img src="../images/couture.jpg" alt="">couture.jpg</a>
+      <a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener"><img src="../images/flyer-181-club.jpg" alt="">181club.jpg</a>
+      <a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener"><img src="../images/sparkle-boots.jpg" alt="">boots.jpg</a>
+      <a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener"><img src="../images/flyer-twilite-zone.jpg" alt="">twilite.jpg</a>
+      <a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener"><img src="../images/fire-escape.jpg" alt="">escape.jpg</a>
+      <a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener"><img src="../images/flyer-danceteria.jpg" alt="">danceteria.jpg</a>
+      <a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener"><img src="../images/invite-new-york.jpg" alt="">invite.jpg</a>
+    </div></div>
+    <div class="statusline"><span>8 files</span><a href="https://www.instagram.com/fourthfloorwalkupnyc/" target="_blank" rel="noopener" style="color: var(--acid)">open @fourthfloorwalkupnyc ↗</a></div>
+  </section>
+
+  <section class="win" id="list" data-title="the_list" style="left: 38%; top: 28%; width: 420px;">
+    <div class="titlebar"><span class="led"></span><span class="t">encrypted_channel <span class="hex">// the list</span></span><button data-close aria-label="Close">×</button></div>
+    <form class="body channel" id="listForm">
+      <p>Open a channel. Drops, parties and moving-in news — first, before anyone else.</p>
+      <div class="field"><span>&gt;</span><input type="email" required placeholder="your@email.com" aria-label="Your email"></div>
+      <button class="btn hot">Join the list</button>
+      <div class="handshake" id="handshake"><i></i></div>
+      <div class="msg" id="listMsg"></div>
+    </form>
+  </section>
+
+  <section class="win" id="readme" data-title="readme.nfo" style="left: 18%; top: 16%; width: 520px; height: 440px;">
+    <div class="titlebar"><span class="led"></span><span class="t">readme.nfo <span class="hex">// 437</span></span><button data-min aria-label="Minimise">_</button><button data-close aria-label="Close">×</button></div>
+    <div class="body"><div class="nfo"><span class="art">  _  _   ___  __      __
+ | || | | __| \ \    / /
+ |_  _| | _|   \ \/\/ /
+   |_|  |_|     \_/\_/
+</span>
+ ─────────────────────────────────
+  FOURTH FLOOR WALKUP  ::  SS26
+  Made in New York City.
+ ─────────────────────────────────
+
+  [ SHOP ]
+    » <a href="../couture.html">Couture?</a>
+    » <a href="../fire-escape.html">Fire Escape</a>
+
+  [ HELP ]
+    » <a href="../about-us.html">About us</a>
+    » <a href="../burning-questions.html">Burning questions</a>
+    » <a href="../contact-us.html">You rang?</a>
+
+  greetz: everyone on the fourth floor
+ ─────────────────────────────────
+  © 2026 Fourth Floor Walkup
+  fourthfloorwalkupnyc.com</div></div>
+  </section>
+</div>
+
+<div class="startmenu" id="startMenu" role="menu">
+  <div class="head">4FW//OS<small>Node 4F · guest session</small></div>
+  <ul>
+    <li><button data-open="welcome">Welcome to the party</button></li>
+    <li><button data-open="couture">Couture?</button></li>
+    <li><button data-open="fire">Fire Escape</button></li>
+    <li><button data-open="lookbook">Lookbook</button></li>
+    <li><button data-open="music">Listen</button></li>
+    <li><button data-open="pics">Instagram</button></li>
+    <hr>
+    <li><button data-open="term">Terminal</button></li>
+    <li><button data-open="list">Join the list</button></li>
+    <li><button data-open="readme">About / help</button></li>
+    <li><a href="../shop.html">Shop SS26</a></li>
+    <hr>
+    <li><a href="../index.html">Disconnect</a></li>
+  </ul>
+</div>
+
+<div class="statusbar">
+  <button class="start" id="startBtn" aria-haspopup="menu" aria-expanded="false">4FW</button>
+  <div class="tasks" id="tasks"></div>
+  <div class="tray">
+    <div class="ticker" aria-label="Fourth Floor Walkup is currently moving in"><span>⚠ Fourth Floor Walkup is currently moving in ⚠ Fourth Floor Walkup is currently moving in</span></div>
+    <span class="sig" title="Signal">SIG ▂▄▆█</span>
+    <a class="bag" href="../cart.html">Bag [0]</a>
+    <span id="clock" title="New York time">NYC --:--</span>
+  </div>
+</div>
+
+<div class="crt" aria-hidden="true"></div>
+
+<script>
+  const isPhone = () => matchMedia("(max-width: 820px)").matches;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let z = 10;
+
+  // =====================================================================
+  //  Windows: open, focus, minimise, close, drag
+  // =====================================================================
+  const wins = [...document.querySelectorAll(".win")];
+  const tasks = document.getElementById("tasks");
+  function focusWin(w) { wins.forEach((x) => x.classList.remove("active")); w.classList.add("active"); w.style.zIndex = ++z; renderTasks(); }
+  function openWin(id) {
+    const w = document.getElementById(id); if (!w) return false;
+    w.classList.add("open"); w.dataset.min = "";
+    if (!reduce) { w.classList.remove("glitch"); void w.offsetWidth; w.classList.add("glitch"); setTimeout(() => w.classList.remove("glitch"), 400); }
+    focusWin(w);
+    if (isPhone()) w.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    if (id === "term") setTimeout(() => termIn.focus({ preventScroll: true }), 50);
+    closeStart();
+    return true;
+  }
+  function closeWin(w) { w.classList.remove("open", "active"); w.dataset.min = ""; renderTasks(); }
+  function minWin(w) { w.classList.remove("open", "active"); w.dataset.min = "1"; renderTasks(); }
+  function renderTasks() {
+    tasks.innerHTML = "";
+    wins.filter((w) => w.classList.contains("open") || w.dataset.min === "1").forEach((w) => {
+      const b = document.createElement("button");
+      b.className = "task" + (w.classList.contains("active") ? " active" : "");
+      b.textContent = w.dataset.title;
+      b.onclick = () => { if (w.classList.contains("active")) minWin(w); else { w.classList.add("open"); w.dataset.min = ""; focusWin(w); } };
+      tasks.appendChild(b);
+    });
+  }
+  wins.forEach((w) => {
+    w.addEventListener("pointerdown", () => focusWin(w));
+    w.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); closeWin(w); }));
+    w.querySelectorAll("[data-min]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); minWin(w); }));
+    const bar = w.querySelector(".titlebar");
+    bar.addEventListener("pointerdown", (e) => {
+      if (isPhone() || e.target.closest("button")) return;
+      const desk = document.getElementById("desktop").getBoundingClientRect(), r = w.getBoundingClientRect();
+      const dx = e.clientX - r.left, dy = e.clientY - r.top;
+      w.style.right = "auto"; w.style.left = r.left - desk.left + "px"; w.style.top = r.top - desk.top + "px";
+      bar.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        w.style.left = Math.min(Math.max(ev.clientX - dx - desk.left, -r.width + 80), desk.width - 80) + "px";
+        w.style.top = Math.min(Math.max(ev.clientY - dy - desk.top, 0), desk.height - 30) + "px";
+      };
+      const up = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); };
+      bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", up);
+    });
+  });
+  document.querySelectorAll("[data-open]").forEach((el) => {
+    if (el.classList.contains("icon")) {
+      el.addEventListener("click", () => {
+        document.querySelectorAll(".icon").forEach((i) => i.classList.remove("sel")); el.classList.add("sel");
+        if (isPhone() || matchMedia("(hover: none)").matches) openWin(el.dataset.open);
+      });
+      el.addEventListener("dblclick", () => openWin(el.dataset.open));
+      el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); openWin(el.dataset.open); } });
+    } else el.addEventListener("click", () => openWin(el.dataset.open));
+  });
+
+  // Start menu
+  const startBtn = document.getElementById("startBtn"), startMenu = document.getElementById("startMenu");
+  function closeStart() { startMenu.classList.remove("open"); startBtn.classList.remove("on"); startBtn.setAttribute("aria-expanded", "false"); }
+  startBtn.addEventListener("click", (e) => { e.stopPropagation(); const o = startMenu.classList.toggle("open"); startBtn.classList.toggle("on", o); startBtn.setAttribute("aria-expanded", o); });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#startMenu")) closeStart(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeStart(); const a = wins.find((w) => w.classList.contains("active")); if (a && document.activeElement !== termIn) closeWin(a); } });
+
+  // =====================================================================
+  //  Lookbook viewer
+  // =====================================================================
+  const frames = ["couture.jpg", "sparkle-boots.jpg", "fire-escape.jpg", "invite-new-york.jpg"];
+  let frame = 0;
+  function showFrame(n) {
+    frame = (n + frames.length) % frames.length;
+    document.getElementById("lbImg").src = "../images/" + frames[frame];
+    document.getElementById("lbCount").textContent = `Frame ${String(frame + 1).padStart(2, "0")} / ${String(frames.length).padStart(2, "0")}`;
+  }
+  document.getElementById("lbPrev").onclick = () => showFrame(frame - 1);
+  document.getElementById("lbNext").onclick = () => showFrame(frame + 1);
+  document.addEventListener("keydown", (e) => {
+    if (!document.getElementById("lookbook").classList.contains("active")) return;
+    if (e.key === "ArrowLeft") showFrame(frame - 1);
+    if (e.key === "ArrowRight") showFrame(frame + 1);
+  });
+
+  // =====================================================================
+  //  Encrypted channel (email sign-up — demo, not connected yet)
+  // =====================================================================
+  document.getElementById("listForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const hs = document.getElementById("handshake"), bar = hs.querySelector("i"), msg = document.getElementById("listMsg");
+    hs.style.display = "block"; bar.style.width = "0"; msg.textContent = "Handshake in progress…";
+    requestAnimationFrame(() => { bar.style.width = "100%"; });
+    setTimeout(() => { msg.textContent = "Channel open. You're on the list. (Demo — not connected yet)"; e.target.querySelector("input").value = ""; }, 1500);
+  });
+
+  // =====================================================================
+  //  Terminal — type "help"
+  // =====================================================================
+  const termOut = document.getElementById("termOut"), termIn = document.getElementById("termIn");
+  const history = []; let hIdx = 0;
+  function print(text, cls) {
+    const line = document.createElement("div");
+    if (cls) line.className = cls;
+    line.textContent = text;
+    termOut.appendChild(line); termOut.scrollTop = termOut.scrollHeight;
+  }
+  const FILES = {
+    "welcome.exe": "welcome", "couture?/": "couture", "fire_escape/": "fire", "lookbook/": "lookbook",
+    "now_playing": "music", "instagram/": "pics", "the_list": "list", "readme.nfo": "readme", "invite.raw": "invite",
+  };
+  const ALIASES = {
+    welcome: "welcome", home: "welcome", couture: "couture", "couture?": "couture", line01: "couture",
+    fire: "fire", "fire_escape": "fire", "fire-escape": "fire", fireescape: "fire", line02: "fire",
+    lookbook: "lookbook", look: "lookbook", music: "music", listen: "music", now_playing: "music", playlist: "music",
+    instagram: "pics", ig: "pics", pics: "pics", list: "list", the_list: "list", join: "list", subscribe: "list",
+    readme: "readme", "readme.nfo": "readme", about: "readme", help: "readme", invite: "invite", "invite.raw": "invite", terminal: "term",
+  };
+  const COMMANDS = {
+    help() {
+      print("available commands:", "cy");
+      print("  ls                 list files on this node");
+      print("  open <name>        open a file  (try: open lookbook)");
+      print("  play               open now_playing");
+      print("  shop               go to the SS26 shop");
+      print("  join               get on the list");
+      print("  ig                 open @fourthfloorwalkupnyc");
+      print("  whoami / date / clear / exit");
+    },
+    ls() { print(Object.keys(FILES).join("    "), "cy"); },
+    open(arg) {
+      const key = (arg || "").toLowerCase().replace(/\/$/, "");
+      const id = ALIASES[key] || FILES[arg];
+      if (!arg) return print("usage: open <name>   e.g. open couture", "am");
+      if (id && openWin(id)) print(`opening ${arg} ...`);
+      else print(`open: ${arg}: no such file. try "ls"`, "err");
+    },
+    cd(arg) { COMMANDS.open(arg); },
+    cat(arg) { COMMANDS.open(arg); },
+    play() { openWin("music"); print("▶ now_playing — what's on repeat"); },
+    shop() { print("redirecting to /shop ..."); setTimeout(() => (location.href = "../shop.html"), 500); },
+    join() { openWin("list"); print("opening encrypted channel ..."); },
+    subscribe() { COMMANDS.join(); },
+    ig() { window.open("https://www.instagram.com/fourthfloorwalkupnyc/", "_blank", "noopener"); print("opening @fourthfloorwalkupnyc ↗"); },
+    instagram() { COMMANDS.ig(); },
+    whoami() { print("guest — but you look like you belong on the fourth floor."); },
+    date() { print(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }) + "  (NYC)"); },
+    clear() { termOut.innerHTML = ""; },
+    exit() { print("disconnecting ...", "am"); setTimeout(() => closeWin(document.getElementById("term")), 400); },
+    // little secrets
+    sudo() { print("nice try. permission denied — but the list has no password. type: join", "err"); },
+    party() { print("the party is on the fourth floor. take the stairs. all 64 of them.", "am"); glitchScreen(); },
+    "4fw"() { print("FOURTH FLOOR WALKUP :: SS26 :: currently moving in", "cy"); glitchScreen(); },
+    couture() { print("couture?  ...couture."); openWin("couture"); },
+    rm() { print("rm: refusing to delete the party", "err"); },
+    hack() { print("ACCESS GRANTED", "cy"); glitchScreen(); setTimeout(() => print("just kidding. but you did find a secret. say hi on instagram: ig", "am"), 500); },
+  };
+  function run(raw) {
+    const line = raw.trim();
+    print("guest@4fw:~$ " + line, "cy");
+    if (!line) return;
+    history.push(line); hIdx = history.length;
+    const [cmd, ...rest] = line.split(/\s+/);
+    const fn = COMMANDS[cmd.toLowerCase()];
+    if (fn) fn(rest.join(" "));
+    else if (ALIASES[cmd.toLowerCase()]) COMMANDS.open(cmd);
+    else print(`${cmd}: command not found. type "help"`, "err");
+  }
+  document.getElementById("termForm").addEventListener("submit", (e) => { e.preventDefault(); run(termIn.value); termIn.value = ""; });
+  termIn.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" && hIdx > 0) { termIn.value = history[--hIdx]; e.preventDefault(); }
+    if (e.key === "ArrowDown") { hIdx = Math.min(history.length, hIdx + 1); termIn.value = history[hIdx] || ""; e.preventDefault(); }
+    if (e.key === "Tab") { // simple tab-completion for commands and files
+      e.preventDefault();
+      const parts = termIn.value.split(" "), last = parts.pop().toLowerCase();
+      const pool = parts.length ? Object.keys(ALIASES) : Object.keys(COMMANDS);
+      const hit = pool.find((p) => p.startsWith(last));
+      if (hit) termIn.value = [...parts, hit].join(" ");
+    }
+  });
+  document.querySelector("#term .term").addEventListener("click", () => termIn.focus());
+  function motd() {
+    print("4FW//OS  node 4F  — underground build SS26", "am");
+    print("welcome, guest. this node is currently moving in.");
+    print('type "help" to see what you can do here.', "cy");
+  }
+
+  // =====================================================================
+  //  Wallpaper: data rain + screen tears
+  // =====================================================================
+  const rain = document.getElementById("rain"), rctx = rain.getContext("2d");
+  const GLYPHS = "4FW4FW01NYCSS26◢◣◤◥▚▞░▒╳＋※$#%&?".split("");
+  let cols = [], RW = 0, RH = 0, rainOn = !reduce, lastRain = 0;
+  function sizeRain() {
+    RW = rain.clientWidth; RH = rain.clientHeight; rain.width = RW; rain.height = RH;
+    const n = Math.ceil(RW / 18); cols = Array.from({ length: n }, () => ({ y: Math.random() * RH, speed: 6 + Math.random() * 16, live: Math.random() < (isPhone() ? 0.25 : 0.45) }));
+    rctx.fillStyle = "#030305"; rctx.fillRect(0, 0, RW, RH);
+  }
+  function drawRain(now) {
+    if (rainOn) requestAnimationFrame(drawRain);
+    if (now - lastRain < 55) return; lastRain = now;
+    rctx.fillStyle = "rgba(3,3,5,0.14)"; rctx.fillRect(0, 0, RW, RH);
+    rctx.font = "14px 'Courier Prime', monospace";
+    cols.forEach((c, i) => {
+      if (!c.live) { if (Math.random() < 0.002) c.live = true; return; }
+      const ch = GLYPHS[(Math.random() * GLYPHS.length) | 0];
+      const r = Math.random();
+      rctx.fillStyle = r < 0.06 ? "#ffffff" : r < 0.25 ? "#ff0080" : r < 0.45 ? "#00e5ff" : "#39ff14";
+      rctx.fillText(ch, i * 18, c.y);
+      c.y += c.speed;
+      if (c.y > RH + 20) { c.y = -20; c.live = Math.random() < (isPhone() ? 0.25 : 0.45); }
+    });
+  }
+  sizeRain(); addEventListener("resize", sizeRain);
+  if (rainOn) requestAnimationFrame(drawRain);
+  document.addEventListener("visibilitychange", () => { if (!reduce) { rainOn = !document.hidden; if (rainOn) requestAnimationFrame(drawRain); } });
+
+  function glitchScreen() {
+    if (reduce) return;
+    document.body.classList.remove("tear"); void document.body.offsetWidth; document.body.classList.add("tear");
+    setTimeout(() => document.body.classList.remove("tear"), 200);
+  }
+  if (!reduce) (function tearLoop() { setTimeout(() => { if (!document.hidden) glitchScreen(); tearLoop(); }, 5000 + Math.random() * 9000); })();
+
+  // =====================================================================
+  //  Status bar: NYC clock, BPM, users online, oscilloscope
+  // =====================================================================
+  const clock = document.getElementById("clock");
+  const fmt = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/New_York" });
+  function tickClock() { clock.textContent = "NYC " + fmt.format(new Date()); }
+  tickClock(); setInterval(tickClock, 15000);
+  const bpm = document.getElementById("bpm"), users = document.getElementById("users");
+  setInterval(() => { bpm.textContent = 124 + Math.round(Math.random() * 8); users.textContent = 380 + Math.round(Math.random() * 60); }, 2200);
+
+  const scope = document.getElementById("scope"), sc = scope.getContext("2d");
+  let ph = 0;
+  (function drawScope() {
+    sc.clearRect(0, 0, 220, 80);
+    sc.strokeStyle = "rgba(182,255,0,.25)"; sc.beginPath(); sc.moveTo(0, 40); sc.lineTo(220, 40); sc.stroke();
+    sc.strokeStyle = "#b6ff00"; sc.shadowColor = "#b6ff00"; sc.shadowBlur = 6; sc.lineWidth = 2; sc.beginPath();
+    for (let x = 0; x <= 220; x += 3) {
+      const y = 40 + Math.sin(x * 0.08 + ph) * 18 * Math.sin(ph * 0.7) + Math.sin(x * 0.31 + ph * 2) * 6 + (Math.random() - 0.5) * 4;
+      x ? sc.lineTo(x, y) : sc.moveTo(x, y);
+    }
+    sc.stroke(); sc.shadowBlur = 0; ph += 0.12;
+    if (!reduce) setTimeout(() => requestAnimationFrame(drawScope), 50);
+  })();
+
+  // =====================================================================
+  //  Boot sequence (once per visit; ?skipboot skips it)
+  // =====================================================================
+  const boot = document.getElementById("boot"), log = document.getElementById("bootLog"), bootBar = document.getElementById("bootBar");
+  const lines = [
+    "> jacking in to node 4F ...", "> routing via lower east side relay ... ok", "> bypassing velvet rope ......... ok",
+    "> decrypting couture? ............ ok", "> mounting /fire_escape .......... ok", "> syncing transmission // side A .. ok",
+    "> 22 frames found in /lookbook", "> welcome to the party.",
+  ];
+  function finishBoot() {
+    boot.classList.add("done"); sessionStorage.setItem("4fwUndergroundBooted", "1");
+    const first = isPhone() ? ["welcome", "term", "music", "invite"] : ["welcome", "invite", "music", "term"];
+    first.forEach((id, i) => setTimeout(() => openWin(id), reduce ? 0 : 130 * i));
+    setTimeout(() => { motd(); if (!isPhone()) focusWin(document.getElementById("welcome")); }, reduce ? 0 : 650);
+  }
+  if (sessionStorage.getItem("4fwUndergroundBooted") || reduce || location.search.includes("skipboot")) { boot.style.display = "none"; finishBoot(); }
+  else {
+    let i = 0;
+    const t = setInterval(() => {
+      if (i < lines.length) { log.innerHTML += lines[i] + "<br>"; bootBar.style.width = ((i + 1) / lines.length) * 100 + "%"; i++; }
+      else { clearInterval(t); setTimeout(() => { glitchScreen(); finishBoot(); }, 250); }
+    }, 160);
+    boot.addEventListener("click", () => { clearInterval(t); finishBoot(); });
+  }
+</script>
+</body>
+</html>
